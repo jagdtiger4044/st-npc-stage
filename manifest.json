@@ -1,0 +1,9 @@
+{
+  "display_name": "NPC 登场助手",
+  "loading_order": 98,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "author": "小小龙",
+  "version": "0.3.0"
+}
