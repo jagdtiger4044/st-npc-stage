@@ -152,8 +152,8 @@
 
  const host=document.createElement('div');
  host.id=ID;
- // Extension settings holds one entry. No button is attached to the chat editor or timeline.
- (demo ? document.getElementById('trial-mount') || document.body : document.getElementById('extensions_settings') || document.body).append(host);
+ // Keep the dialog mounted even when the host replaces its menus.
+ (demo ? document.getElementById('trial-mount') || document.body : document.body).append(host);
  const root=host.attachShadow({mode:'open'});
  root.innerHTML='<style>\
  :host{all:initial;color-scheme:light;--ink:#292432;--muted:#665763;--accent:#713757;--gold:#855329;--edge:#ddcbd1;--paper:#fffdfa;--wash:#f9f3eb;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink)}\
@@ -204,6 +204,7 @@
  </dialog>';
  const $=id=>root.getElementById(id);
  const box=root.querySelector('dialog');
+ const launch=$('launch'), menuLabel=document.createElement('span');
  let scope = demo?'trial':chatScope(ctx());
  let gender='', subtype='', traits=new Set(), pics=[], request=null, imageEpoch=0, reading=false, generated=false, trialPending=null;
  let stageStatus='';
@@ -222,7 +223,8 @@
      scope=now;setStatus('');setBusy(false);
    }
    const current=demo?null:ctx(), state=scope?counters.get(scope):null, pending=demo?trialPending:state?.pending;
-   $('launch').textContent='✦　NPC 登场助手'+(pending?' · 已安排':'');
+   menuLabel.textContent='NPC 登场助手'+(pending?' · 已安排':'');
+   launch.textContent='✦　'+menuLabel.textContent;
    if(committed && !pending) setStatus('');
    $('pending').hidden=!pending;
    $('pendingText').textContent=pending?'已安排：'+hintName(pending)+(demo?' · 试写台预览':' · 下一轮登场'):'';
@@ -421,7 +423,47 @@
    else if(scope&&counters.has(scope)){const s=counters.get(scope);s.pending=null;s.last='';}
    setStatus('已撤销未发送的安排。');repaint();
  };
- $('launch').onclick=()=>{if(!box.open){repaint();box.showModal();$('generate').blur();}};
+ launch.onclick=()=>{if(!box.open){repaint();box.showModal();$('generate').blur();}};
+ if(!demo){
+   host.style.display='contents';
+   launch.remove();
+   launch.id='npc-stage-settings';
+   launch.className='menu_button';
+   const group=document.createElement('div'), item=document.createElement('div'), icon=document.createElement('div');
+   group.id='npc-stage-wand';
+   group.className='extension_container';
+   item.className='list-group-item flex-container flexGap5';
+   item.setAttribute('role','button');
+   item.setAttribute('aria-haspopup','dialog');
+   item.tabIndex=0;
+   icon.className='fa-fw fa-solid fa-user-plus extensionsMenuExtensionButton';
+   icon.setAttribute('aria-hidden','true');
+   item.append(icon,menuLabel);
+   group.append(item);
+   // The host closes its popup in capture phase and handles Enter/Space for list-group-item.
+   item.onclick=launch.onclick;
+   const watcher=new MutationObserver(syncLauncher);
+   function syncLauncher(){
+     const menu=document.getElementById('extensionsMenu');
+     const settings=!menu && (document.getElementById('extensions_settings') || document.getElementById('extensions_settings2'));
+     if(menu && group.parentNode===menu && item.parentNode===group)return;
+     if(settings && launch.parentNode===settings)return;
+     watcher.disconnect();
+     group.remove();launch.remove();
+     if(menu){
+       menu.querySelector('#npc-stage-wand')?.remove();
+       if(item.parentNode!==group)group.replaceChildren(item);
+       menu.append(group);
+       watcher.observe(menu,{childList:true,subtree:true});
+     }else if(settings){
+       settings.querySelector('#npc-stage-settings')?.remove();
+       settings.append(launch);
+     }
+     // TauriTavern appends its menu directly to body. Skip chat subtree updates in that case.
+     watcher.observe(document.body,{childList:true,subtree:menu?.parentNode!==document.body});
+   }
+   syncLauncher();
+ }
  $('close').onclick=()=>box.close();
  box.onclose=()=>{
    imageEpoch++;reading=false;
